@@ -1,0 +1,183 @@
+{
+  "name": "AI Email Agent - Analyse & Réponse automatique",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gmail:WatchEmails",
+      "version": 2,
+      "parameters": {
+        "account": "__CONNECTION_GMAIL__"
+      },
+      "mapper": {
+        "folder": "INBOX",
+        "markSeen": false,
+        "maxResults": 10
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0,
+          "name": "1. Surveiller les nouveaux emails"
+        }
+      },
+      "scheduling": {
+        "interval": 15
+      }
+    },
+    {
+      "id": 2,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "method": "POST",
+        "headers": [
+          {
+            "name": "x-api-key",
+            "value": "{{ANTHROPIC_API_KEY}}"
+          },
+          {
+            "name": "anthropic-version",
+            "value": "2023-06-01"
+          },
+          {
+            "name": "content-type",
+            "value": "application/json"
+          }
+        ],
+        "body": "{{toString(json(object(\n  \"model\"; \"claude-sonnet-4-6\";\n  \"max_tokens\"; 1024;\n  \"system\"; \"Tu es un assistant email intelligent. Tu analyses les emails et fournis une classification structurée.\\n\\nPour chaque email, tu dois :\\n1. Classifier l'email dans une catégorie\\n2. Résumer le contenu en 1-2 phrases\\n3. Évaluer la priorité (1=critique, 5=ignorable)\\n4. Décider si une réponse humaine est nécessaire\\n5. Rédiger un brouillon de réponse si nécessaire\\n\\nCatégories :\\n- urgent : Action immédiate requise\\n- action_requise : Réponse nécessaire mais pas urgente\\n- informatif : Information utile, pas de réponse nécessaire\\n- notification : Notification automatique\\n- newsletter : Newsletter, promotions\\n- spam : Email non sollicité\\n\\nRègles :\\n- Réponds dans la MÊME LANGUE que l'email\\n- Sois professionnel mais naturel\\n- Ne réponds JAMAIS aux newsletters, notifications, spam ou no-reply\\n- Garde les réponses concises\\n\\nRéponds UNIQUEMENT en JSON valide :\\n{\\\"classification\\\": \\\"urgent|action_requise|informatif|notification|newsletter|spam\\\", \\\"summary\\\": \\\"Résumé\\\", \\\"priority\\\": 1-5, \\\"needs_reply\\\": true/false, \\\"reason_no_reply\\\": \\\"Raison ou null\\\", \\\"reply_draft\\\": \\\"Réponse ou null\\\", \\\"tags\\\": [\\\"tag1\\\"]}\";\n  \"messages\"; array(object(\n    \"role\"; \"user\";\n    \"content\"; concat(\"Analyse cet email :\\n\\nDe : \"; 1.from; \"\\nObjet : \"; 1.subject; \"\\nDate : \"; 1.date; \"\\n---\\n\"; substring(1.text; 0; 3000))\n  ))\n)))}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0,
+          "name": "2. Analyser avec Claude"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "json:ParseJSON",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "json": "{{2.data.content[0].text}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0,
+          "name": "3. Parser la réponse JSON"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "parameters": {},
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 900,
+          "y": 0,
+          "name": "4. Router selon classification"
+        }
+      },
+      "routes": [
+        {
+          "label": "Route A - Réponse nécessaire → Créer brouillon",
+          "flow": [
+            {
+              "id": 5,
+              "module": "gmail:CreateDraft",
+              "version": 2,
+              "parameters": {
+                "account": "__CONNECTION_GMAIL__"
+              },
+              "mapper": {
+                "to": "{{1.from}}",
+                "subject": "Re: {{1.subject}}",
+                "content": "{{3.reply_draft}}",
+                "threadId": "{{1.threadId}}"
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": -150,
+                  "name": "5a. Créer brouillon Gmail"
+                }
+              },
+              "filter": {
+                "name": "Réponse nécessaire",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{3.needs_reply}}",
+                      "b": "true",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "label": "Route B - Email urgent → Notification",
+          "flow": [
+            {
+              "id": 6,
+              "module": "gmail:SendEmail",
+              "version": 2,
+              "parameters": {
+                "account": "__CONNECTION_GMAIL__"
+              },
+              "mapper": {
+                "to": "{{VOTRE_EMAIL}}",
+                "subject": "🔴 URGENT : {{1.subject}}",
+                "content": "Email urgent détecté !\n\nDe : {{1.from}}\nObjet : {{1.subject}}\n\nRésumé IA : {{3.summary}}\n\nPriorité : {{3.priority}}/5\nCatégorie : {{3.classification}}\n\n---\nCet email a été analysé automatiquement par votre agent IA."
+              },
+              "metadata": {
+                "designer": {
+                  "x": 1200,
+                  "y": 150,
+                  "name": "5b. Notifier si urgent"
+                }
+              },
+              "filter": {
+                "name": "Email urgent",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{3.classification}}",
+                      "b": "urgent",
+                      "o": "text:equal"
+                    }
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}
