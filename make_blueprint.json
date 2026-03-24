@@ -30,23 +30,19 @@
       "version": 3,
       "parameters": {},
       "mapper": {
-        "url": "https://api.anthropic.com/v1/messages",
+        "url": "https://api.openai.com/v1/chat/completions",
         "method": "POST",
         "headers": [
           {
-            "name": "x-api-key",
-            "value": "{{ANTHROPIC_API_KEY}}"
-          },
-          {
-            "name": "anthropic-version",
-            "value": "2023-06-01"
+            "name": "Authorization",
+            "value": "Bearer {{OPENAI_API_KEY}}"
           },
           {
             "name": "content-type",
             "value": "application/json"
           }
         ],
-        "body": "{{toString(json(object(\n  \"model\"; \"claude-sonnet-4-6\";\n  \"max_tokens\"; 1024;\n  \"system\"; \"Tu es un assistant email intelligent. Tu analyses les emails et fournis une classification structurée.\\n\\nPour chaque email, tu dois :\\n1. Classifier l'email dans une catégorie\\n2. Résumer le contenu en 1-2 phrases\\n3. Évaluer la priorité (1=critique, 5=ignorable)\\n4. Décider si une réponse humaine est nécessaire\\n5. Rédiger un brouillon de réponse si nécessaire\\n\\nCatégories :\\n- urgent : Action immédiate requise\\n- action_requise : Réponse nécessaire mais pas urgente\\n- informatif : Information utile, pas de réponse nécessaire\\n- notification : Notification automatique\\n- newsletter : Newsletter, promotions\\n- spam : Email non sollicité\\n\\nRègles :\\n- Réponds dans la MÊME LANGUE que l'email\\n- Sois professionnel mais naturel\\n- Ne réponds JAMAIS aux newsletters, notifications, spam ou no-reply\\n- Garde les réponses concises\\n\\nRéponds UNIQUEMENT en JSON valide :\\n{\\\"classification\\\": \\\"urgent|action_requise|informatif|notification|newsletter|spam\\\", \\\"summary\\\": \\\"Résumé\\\", \\\"priority\\\": 1-5, \\\"needs_reply\\\": true/false, \\\"reason_no_reply\\\": \\\"Raison ou null\\\", \\\"reply_draft\\\": \\\"Réponse ou null\\\", \\\"tags\\\": [\\\"tag1\\\"]}\";\n  \"messages\"; array(object(\n    \"role\"; \"user\";\n    \"content\"; concat(\"Analyse cet email :\\n\\nDe : \"; 1.from; \"\\nObjet : \"; 1.subject; \"\\nDate : \"; 1.date; \"\\n---\\n\"; substring(1.text; 0; 3000))\n  ))\n)))}}"
+        "body": "{{toString(json(object(\n  \"model\"; \"gpt-4o\";\n  \"max_tokens\"; 1024;\n  \"messages\"; array(\n    object(\n      \"role\"; \"system\";\n      \"content\"; \"Tu es un assistant email intelligent. Tu analyses les emails et fournis une classification structurée.\\n\\nPour chaque email, tu dois :\\n1. Classifier l'email dans une catégorie\\n2. Résumer le contenu en 1-2 phrases\\n3. Évaluer la priorité (1=critique, 5=ignorable)\\n4. Décider si une réponse humaine est nécessaire\\n5. Rédiger un brouillon de réponse si nécessaire\\n\\nCatégories :\\n- urgent : Action immédiate requise\\n- action_requise : Réponse nécessaire mais pas urgente\\n- informatif : Information utile, pas de réponse nécessaire\\n- notification : Notification automatique\\n- newsletter : Newsletter, promotions\\n- spam : Email non sollicité\\n\\nRègles :\\n- Réponds dans la MÊME LANGUE que l'email\\n- Sois professionnel mais naturel\\n- Ne réponds JAMAIS aux newsletters, notifications, spam ou no-reply\\n- Garde les réponses concises\\n\\nRéponds UNIQUEMENT en JSON valide :\\n{\\\"classification\\\": \\\"urgent|action_requise|informatif|notification|newsletter|spam\\\", \\\"summary\\\": \\\"Résumé\\\", \\\"priority\\\": 1-5, \\\"needs_reply\\\": true/false, \\\"reason_no_reply\\\": \\\"Raison ou null\\\", \\\"reply_draft\\\": \\\"Réponse ou null\\\", \\\"tags\\\": [\\\"tag1\\\"]}\"\n    );\n    object(\n      \"role\"; \"user\";\n      \"content\"; concat(\"Analyse cet email :\\n\\nDe : \"; 1.from; \"\\nObjet : \"; 1.subject; \"\\nDate : \"; 1.date; \"\\n---\\n\"; substring(1.text; 0; 3000))\n    )\n  )\n)))}}"
       },
       "metadata": {
         "designer": {
@@ -62,7 +58,7 @@
       "version": 1,
       "parameters": {},
       "mapper": {
-        "json": "{{2.data.content[0].text}}"
+        "json": "{{2.data.choices[0].message.content}}"
       },
       "metadata": {
         "designer": {

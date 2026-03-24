@@ -53,19 +53,18 @@ C'est le déclencheur du scénario.
    - **Maximum number of results** : `10`
 4. **Scheduling** : toutes les 15 minutes (modifiable)
 
-### Module 2 — HTTP : Appel API Claude (Anthropic)
+### Module 2 — HTTP : Appel API OpenAI (ChatGPT)
 
-C'est le cœur de l'agent : on envoie l'email à Claude pour analyse.
+C'est le cœur de l'agent : on envoie l'email à ChatGPT pour analyse.
 
 1. Ajouter le module **HTTP → Make a request**
 2. Configurer :
-   - **URL** : `https://api.anthropic.com/v1/messages`
+   - **URL** : `https://api.openai.com/v1/chat/completions`
    - **Method** : `POST`
    - **Headers** :
      | Nom | Valeur |
      |-----|--------|
-     | `x-api-key` | ta clé API Anthropic (`sk-ant-...`) |
-     | `anthropic-version` | `2023-06-01` |
+     | `Authorization` | `Bearer sk-proj-...` (ta clé API OpenAI avec le préfixe `Bearer `) |
      | `content-type` | `application/json` |
    - **Body type** : `Raw`
    - **Content type** : `JSON (application/json)`
@@ -73,10 +72,13 @@ C'est le cœur de l'agent : on envoie l'email à Claude pour analyse.
 
 ```json
 {
-  "model": "claude-sonnet-4-6",
+  "model": "gpt-4o",
   "max_tokens": 1024,
-  "system": "Tu es un assistant email intelligent. Tu analyses les emails et fournis une classification structurée.\n\nPour chaque email :\n1. Classifier (urgent, action_requise, informatif, notification, newsletter, spam)\n2. Résumer en 1-2 phrases\n3. Priorité (1=critique, 5=ignorable)\n4. Décider si réponse nécessaire\n5. Rédiger un brouillon si oui\n\nRègles : réponds dans la MÊME LANGUE que l'email. Ne réponds jamais aux newsletters/spam/notifications.\n\nRéponds UNIQUEMENT en JSON : {\"classification\": \"...\", \"summary\": \"...\", \"priority\": 1-5, \"needs_reply\": true/false, \"reason_no_reply\": \"...\", \"reply_draft\": \"...\", \"tags\": [...]}",
   "messages": [
+    {
+      "role": "system",
+      "content": "Tu es un assistant email intelligent. Tu analyses les emails et fournis une classification structurée.\n\nPour chaque email :\n1. Classifier (urgent, action_requise, informatif, notification, newsletter, spam)\n2. Résumer en 1-2 phrases\n3. Priorité (1=critique, 5=ignorable)\n4. Décider si réponse nécessaire\n5. Rédiger un brouillon si oui\n\nRègles : réponds dans la MÊME LANGUE que l'email. Ne réponds jamais aux newsletters/spam/notifications.\n\nRéponds UNIQUEMENT en JSON : {\"classification\": \"...\", \"summary\": \"...\", \"priority\": 1-5, \"needs_reply\": true/false, \"reason_no_reply\": \"...\", \"reply_draft\": \"...\", \"tags\": [...]}"
+    },
     {
       "role": "user",
       "content": "Analyse cet email :\n\nDe : {{1.from}}\nObjet : {{1.subject}}\nDate : {{1.date}}\n---\n{{substring(1.text; 0; 3000)}}"
@@ -89,12 +91,12 @@ C'est le cœur de l'agent : on envoie l'email à Claude pour analyse.
 
 ### Module 3 — JSON : Parse Response
 
-On parse la réponse JSON de Claude.
+On parse la réponse JSON de ChatGPT.
 
 1. Ajouter le module **JSON → Parse JSON**
-2. **JSON string** : `{{2.data.content[0].text}}`
+2. **JSON string** : `{{2.data.choices[0].message.content}}`
 
-> Cela extrait le texte de la réponse Claude et le transforme en champs utilisables.
+> Cela extrait le texte de la réponse ChatGPT et le transforme en champs utilisables.
 
 ### Module 4 — Router : Diriger selon la classification
 
@@ -136,10 +138,11 @@ On parse la réponse JSON de Claude.
 2. Se connecter avec ton compte Google
 3. Autoriser les permissions (lecture + envoi + brouillons)
 
-### Clé API Anthropic
-1. Aller sur [console.anthropic.com](https://console.anthropic.com)
-2. Créer une clé API
-3. Dans Make.com, la stocker dans le header `x-api-key` du module HTTP
+### Clé API OpenAI
+1. Aller sur [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
+2. Créer une clé API (commence par `sk-proj-...`)
+3. Dans Make.com, la stocker dans le header `Authorization` du module HTTP avec le préfixe `Bearer `
+   - Valeur complète : `Bearer sk-proj-TA_CLE_ICI`
    - **Astuce** : utiliser un **Custom variable** Make.com pour ne pas la mettre en dur
 
 ---
@@ -148,7 +151,7 @@ On parse la réponse JSON de Claude.
 
 1. Cliquer sur **"Run once"** pour tester avec un email non lu
 2. Vérifier que :
-   - Claude retourne un JSON valide
+   - ChatGPT retourne un JSON valide
    - Le brouillon est créé dans Gmail
    - La notification arrive si urgent
 3. Si tout fonctionne → cliquer **"Activate"** (le toggle ON/OFF)
@@ -172,7 +175,7 @@ On parse la réponse JSON de Claude.
 | Service | Coût |
 |---------|------|
 | **Make.com** | Gratuit jusqu'à 1 000 ops/mois, puis ~9€/mois |
-| **API Claude** | ~0.003€ par email analysé (Sonnet) |
+| **API OpenAI** | ~0.005€ par email analysé (GPT-4o) |
 | **Gmail API** | Gratuit |
 
-Pour 30 emails/jour ≈ 900 ops Make/mois + ~2.70€ d'API Claude/mois.
+Pour 30 emails/jour ≈ 900 ops Make/mois + ~4.50€ d'API OpenAI/mois.
